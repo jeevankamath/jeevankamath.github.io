@@ -110,41 +110,69 @@ canvas {display:none}
  .copy {padding:0}
  .story-heading {font-size:36px}
 }
-.film body {background:#10151c;color:#fff6dd}
-.film .site-header {position:fixed;inset:0 0 auto;max-width:none;width:100%;color:#fff8eb;text-shadow:0 1px 6px #000;background:linear-gradient(#100d0ac9,transparent)}
+/* Only the painted world is mirrored. The left margin follows the direction of the gaze. */
+figure img {transform:scaleX(-1)}
+.story-section:focus {outline:none}
+.cue,.picture {display:none}
+.story-heading em {color:var(--rust)}
+.film body {background:#15161a;color:#fff8e9}
+.film .site-header {position:fixed;inset:0 0 auto;max-width:none;width:100%;z-index:4;
+ padding-inline:5vw;background:linear-gradient(#100d0dd9,transparent);text-shadow:0 1px 5px #130f09}
 .film .site-header::after {display:none}
-.film nav a:last-child {color:#ffcd89}
-.film .stage-viewport {position:fixed;inset:0;max-width:none;width:100%;height:100dvh;overflow:hidden;padding:0}
-.film .story-track {height:950svh}
-.film canvas {display:block;position:absolute;inset:0;width:100%;height:100%}
-.film .story-section {display:none;border:0;padding:0}
-.film .story-section.on {display:block}
+.film nav a:last-child {color:#ffd69c}
+.film .story-track {height:1160svh}
+.film .stage-viewport {position:fixed;inset:0;width:100%;max-width:none;overflow:hidden;padding:0}
+.film .picture,.shot,.bed,.exposure,.painting {display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.shot {isolation:isolate}
+.bed {inset:-4%;filter:blur(10px)}
+.painting {mask-image:linear-gradient(90deg,transparent 8%,#000 44%)}
+.exposure {inset:auto;transform:scaleX(-1);transform-origin:center}
+.exposure img {position:absolute;max-width:none;width:100%;height:100%}
+.exposure .strip {width:200%;height:200%}
+.film .picture::after {content:"";position:absolute;inset:0;
+ background:linear-gradient(90deg,rgba(12,14,19,.96),rgba(13,15,20,.79) 24%,rgba(15,16,20,.52) 36%,transparent 58%),linear-gradient(0deg,#0b101880,transparent 24%)}
+.film .story-section {display:block;position:absolute;left:5vw;bottom:17%;width:32vw;
+ padding:0;border:0;opacity:0;pointer-events:none}
+.film .story-section.active {pointer-events:auto}
+.film .copy {padding:0;text-shadow:0 2px 12px #0008}
 .film figure {display:none}
-.film .copy {position:absolute;left:5vw;bottom:12%;width:min(69vw,970px);padding:0;text-shadow:0 2px 16px #100b06,0 1px 3px #160e0a}
-.film .story-heading {font-size:clamp(38px,min(6vw,9vh),108px);line-height:1.01;margin:0 0 .22em;text-wrap:balance;letter-spacing:-.042em}
-.film .story-heading em {color:#ffbb68;white-space:nowrap}
-.film .story-copy {color:#fff9eb;font-weight:600;font-size:clamp(17px,1.42vw,27px);max-width:56ch;line-height:1.42}
-.word {display:inline-block}
-.film .hello {margin-top:13px}
-.film .reader {position:absolute;bottom:max(2.5%,env(safe-area-inset-bottom));left:5%;right:5%;display:flex;align-items:center;gap:18px;color:white}
-.reader button {background:transparent;color:inherit;border:1px solid #fff9;border-radius:50%;height:44px;width:44px;font-size:18px;cursor:pointer}
-.reader input {appearance:none;flex:1;min-width:0;height:40px;cursor:pointer;background:linear-gradient(to right,#ffb468 var(--played),#fffc 0) center/100% 2px no-repeat}
-.reader input::-webkit-slider-thumb {appearance:none;width:13px;height:13px;background:#ffb468;border-radius:50%}
-.reader input::-moz-range-thumb {width:13px;height:13px;background:#ffb468;border-radius:50%}
-.cue {font-weight:600;font-size:13px}
-.film :focus-visible {outline-color:#ffc462}
-@media(max-aspect-ratio:1/1){
- .film .copy {bottom:13%;left:6%;width:88%}
- .film .story-heading {font-size:clamp(34px,9.6vw,70px);margin-bottom:13px}
- .film .story-copy {font-size:clamp(16px,4vw,23px)}
- .film .reader {gap:13px}
- .cue {font-size:11px}
+.film .story-heading {font-size:clamp(40px,min(4.55vw,7.6svh),96px);line-height:1.04;letter-spacing:-.036em;margin-bottom:21px;text-wrap:balance}
+.film .story-heading em {color:#ffc582}
+.film .story-copy {color:#fff7e9;font-weight:500;font-size:clamp(17px,min(1.43vw,2.5svh),26px);line-height:1.56;text-wrap:pretty;max-width:33ch}
+.film .hello {margin-top:21px;border:0;color:#ffcd90}
+.film .cue {display:block;position:absolute;bottom:5%;left:5vw;font-weight:600;font-size:14px}
+.film :focus-visible {outline-color:#ffbc72}
+@media(max-aspect-ratio:11/10){
+ .film .story-section {left:6%;width:88%;bottom:auto;top:61svh}
+ .film .story-heading {font-size:clamp(30px,min(9vw,4.9svh),56px);margin-bottom:13px}
+ .film .story-copy {font-size:clamp(16px,min(4.25vw,2.15svh),23px);max-width:50ch;line-height:1.45}
+ .film .picture::after {background:linear-gradient(#11141b66,transparent 17%,transparent 39%,#10121988 52%,#101219f2 65%,#101219fa)}
+ .painting {mask-image:linear-gradient(transparent 1%,black 13%,black 46%,transparent 61%)}
+ .film .cue {left:6%;bottom:4%}
+ .film .hello {margin-top:13px}
+ .film .site-header {height:9svh}
 }
-@media(max-height:570px){
- .film .copy {bottom:17%;width:85%}
- .film .story-heading {font-size:30px}
- .film .story-copy {font-size:14px}
- .film .site-header {height:44px}
- .film .reader {bottom:0}
- .film .hello {margin-top:4px}
+@media(max-width:375px){.site-identity::before{display:none}}
+@media(max-height:500px) and (orientation:landscape){
+ .film .story-heading {font-size:28px;margin-bottom:8px}
+ .film .story-section {width:39vw;bottom:13%}
+ .film .story-copy {font-size:14px;line-height:1.4}
+ .film .site-header {height:48px}
+ .film .cue {font-size:12px}
+}
+.film .picture {isolation:isolate}
+.film .picture::after {z-index:10}
+.film .story-section,.film .cue {z-index:2}
+.film .bed {inset:0;filter:blur(6px)}
+@media(min-aspect-ratio:11/10){
+ .film #saved {left:56%;bottom:9%;width:39%}
+ .film .picture::after {opacity:calc(1 - var(--ending,0))}
+ .film .picture::before {content:"";position:absolute;inset:0;z-index:11;opacity:var(--ending,0);background:radial-gradient(ellipse at 80% 110%,#080c12 12%,rgba(10,12,17,.87) 33%,transparent 63%)}
+ .final-shot .painting {mask-image:none}
+ .film #saved .story-heading {font-size:min(4vw,7svh)}
+}
+/* Fade a complete thought in as one unit. No staggered or disappearing words. */
+@media(prefers-reduced-motion:no-preference){
+ .film .story-section.active .copy {animation:read-in .22s ease-out both}
+ @keyframes read-in {from {opacity:.55;transform:translateY(5px)}to {opacity:1;transform:none}}
 }

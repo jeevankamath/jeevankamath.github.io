@@ -12,7 +12,7 @@
   <link rel="preload" href="../assets/fonts/press-start-2p-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
   <link rel="preload" href="frames/1.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="styles.css?film=1">
+  <link rel="stylesheet" href="styles.css?scroll=2">
 </head>
 <body>
   <a class="skip-link" href="#story-start">Skip to story</a>
@@ -25,12 +25,12 @@
   <main id="story-start" class="story-root">
     <div class="story-track" data-story-track>
       <div class="stage-viewport">
-        <canvas aria-hidden="true"></canvas>
+        <div class="picture" aria-hidden="true"></div>
         <div class="text-column">
           <section id="scene-1" class="story-section" data-scene-text="1" tabindex="-1">
             <div class="copy">
 
-              <h1 class="story-heading">I wanted to build robots.</h1>
+              <h1 class="story-heading">I wanted to build <em>robots.</em></h1>
               <p class="story-copy">I ended up in sales. That’s where I started building.</p>
 
             </div>
@@ -39,7 +39,7 @@
           <section id="sketch" class="story-section" data-scene-text="2" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">See that crooked antenna?</h2>
+              <h2 class="story-heading">See that crooked <em>antenna?</em></h2>
               <p class="story-copy">Follow the pencil back a few years.</p>
 
             </div>
@@ -48,7 +48,7 @@
           <section id="shop" class="story-section" data-scene-text="3" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">I worked at my dad’s medical shop.</h2>
+              <h2 class="story-heading">I worked at my dad’s medical <em>shop.</em></h2>
               <p class="story-copy">Behind that counter, surrounded by racks of medicines, I’d dream about robots. I went on to study marketing.</p>
 
             </div>
@@ -57,8 +57,8 @@
           <section id="orders" class="story-section" data-scene-text="4" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">How many boxes?</h2>
-              <p class="story-copy">At my sports retail internship, I handled orders for retailers and the army.</p>
+              <h2 class="story-heading">How many <em>boxes?</em></h2>
+              <p class="story-copy">During my internship at Decathlon, I handled bulk orders for retailers and the army.</p>
 
             </div>
             <figure><img src="frames/4.webp" width="1672" height="941" alt="Jeevan checks a stack of cartons beside an orange running shoe." decoding="async"></figure>
@@ -66,7 +66,7 @@
           <section id="shoes" class="story-section" data-scene-text="5" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">Then the shelves went online.</h2>
+              <h2 class="story-heading">Then the shelves went <em>online.</em></h2>
               <p class="story-copy">For two years I worked in digital merchandising. Which product should someone see first? That was my job.</p>
 
             </div>
@@ -75,7 +75,7 @@
           <section id="team" class="story-section" data-scene-text="6" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">I fell into sales. I stayed five years.</h2>
+              <h2 class="story-heading">I fell into sales. I stayed five <em>years.</em></h2>
               <p class="story-copy">I started out figuring out how to book a meeting. Over time I helped launch products, grew the team and eventually led it.</p>
 
             </div>
@@ -84,7 +84,7 @@
           <section id="work" class="story-section" data-scene-text="7" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">All this for one call?</h2>
+              <h2 class="story-heading">All this for one <em>call?</em></h2>
               <p class="story-copy">Before I could speak to anyone, I had to dig through tab after tab. I started building AI tools to help with the research.</p>
 
             </div>
@@ -93,21 +93,17 @@
           <section id="saved" class="story-section" data-scene-text="8" tabindex="-1">
             <div class="copy">
 
-              <h2 class="story-heading">I still like robots.</h2>
+              <h2 class="story-heading">I still like <em>robots.</em></h2>
               <p class="story-copy">The kid behind the counter would’ve had just one question. “Can I try it?”</p>
               <a class="hello" href="https://calendar.app.google/WUWmh8HrbW56DnaH7">Say hello ↗ <small>Open my calendar</small></a>
             </div>
             <figure><img src="frames/8.webp" width="1672" height="941" alt="The little orange robot waves from his laptop and Jeevan smiles back." decoding="async"></figure>
           </section>
         </div>
-        <div class="reader" hidden>
-          <button id="play" aria-label="Pause film">Ⅱ</button>
-          <input aria-label="Film position" type="range" min="0" max="540" value="0">
-          <span class="cue">Scroll to scrub</span>
-        </div>
+        <div class="cue" aria-hidden="true">Scroll to explore ↓</div>
       </div>
     </div>
   </main>
-  <script src="scroll.js?film=1" defer></script>
+  <script src="scroll.js?scroll=2" defer></script>
 </body>
 </html>
