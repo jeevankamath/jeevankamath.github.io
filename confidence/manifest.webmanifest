@@ -1,0 +1,23 @@
+{
+  "name": "Confidence",
+  "short_name": "Confidence",
+  "start_url": "./index.html#today",
+  "display": "standalone",
+  "background_color": "#FFF7EE",
+  "theme_color": "#FFF7EE",
+  "description": "Clear and calm in 20 mornings, 15 minutes each.",
+  "scope": "./",
+  "id": "./",
+  "icons": [
+    {
+      "src": "icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
