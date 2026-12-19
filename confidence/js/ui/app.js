@@ -47,10 +47,18 @@
   G.addEventListener("hashchange", () => SQ.app.render());
 
   const code = new URLSearchParams(location.search).get("code");
-  if (code && localStorage.getItem("confidence-cloud-verifier")) {
+  let pending = false;
+  try { pending = !!localStorage.getItem("confidence-cloud-verifier"); } catch {}
+  if (code && pending) {
     history.replaceState(null, "",location.pathname);
     U.$("#main").textContent = "Checking your sign-in link…";
     SQ.completeLogin(code);
-  } else SQ.app.render();
+  } else {
+    SQ.app.render();
+    if (code) {
+      history.replaceState(null, "", location.pathname);
+      U.toast("Open the link in the same browser where you requested it.",6000);
+    }
+  }
   if (loaded.migratedFrom) { SQ.app.commit(SQ.app.state); U.toast(`Brought over your ${loaded.migratedFrom} progress`, 3500); }
 })(globalThis);

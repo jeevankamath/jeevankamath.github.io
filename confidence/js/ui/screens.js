@@ -102,7 +102,10 @@
       await SQ.cloud.signOut(); U.toast(err.message,6000);
     } finally { app().render(); }
   };
-  A["si-skip"] = () => { const s = JSON.parse(JSON.stringify(S())); s.profile.signIn = "skipped"; app().commit(s); afterSignIn(); };
+  A["ob-login"] = () => { obStep = 4; app().render(); G.scrollTo(0,0); };
+  A["si-skip"] = () => {
+    if (obStep === 4) { obStep = 0; app().render(); return; }
+    const s = JSON.parse(JSON.stringify(S())); s.profile.signIn = "skipped"; app().commit(s); afterSignIn(); };
   function afterSignIn() { if (obStep === 3) { obStep = 0; finishOnboarding(); } else app().render(); }
 
   // ---------- Onboarding (v0.4): three short screens: the promise, a morning, your plan ----------
@@ -113,20 +116,22 @@
   SQ.screens.onboarding = function () {
     const c = C(), p = S().profile, ph = c.PHASES;
     const vars = U.phaseVars(ph[0]);
+    if (obStep === 4) return `<div class="ob" style="${vars}">${signInCard(false).replace("Skip for now, keep it on this phone","Back to welcome")}</div>`;
     if (obStep === 3) return `<div class="ob" style="${vars}">${signInCard(false).replace("Skip for now, keep it on this phone", "Skip and start day 1")}${dots(3)}</div>`;
     if (obStep === 0) {
       return `<div class="ob" style="${vars}">
         <div class="ob-hero" aria-hidden="true">${SQ.voiceBars("live big")}</div>
         <div class="grow"></div>
         <h1 class="big">Speak clearly in 20 mornings.</h1>
-        <p class="sub" style="margin-top:14px">Fifteen calm minutes a day. By day 20 you'll sound steadier and clearer, and you'll have the videos to prove it.</p>
+        <p class="sub" style="margin-top:14px">Fifteen calm minutes a day. Practise speaking with less fear and fewer fillers. Compare your first and last recordings.</p>
         ${dots(0)}
         <button class="btn primary" data-act="ob-next">Show me how it works</button>
+        ${SQ.cloud.configured && !SQ.cloud.signedIn ? '<button class="link" data-act="ob-login">Sign in to restore progress</button>' : ""}
         <div class="row" style="justify-content:center;margin-top:6px"><label class="link" for="imp-file" style="cursor:pointer">I have a backup to import</label><input id="imp-file" class="sr" type="file" accept=".json,application/json" data-act-change="import"></div>
       </div>`;
     }
     if (obStep === 1) {
-      const rows = [["wind", "Warm up your voice", "Breathe, hum, loosen up", 0], ["book", "Learn one idea", "A short tip with an example", 1], ["video", "Speak: 3 short rounds", "Think 30 s, then talk 2 min", 2], ["chart", "See how you did", "Watch back, read your coach's scores", 3]];
+      const rows = [["wind", "Warm up your voice", "Breathe, hum, loosen up", 0], ["book", "Learn one idea", "A short tip with an example", 1], ["video", "Speak: 3 short rounds", "Think first, then speak on a familiar topic", 2], ["chart", "See how you did", "Watch back, read your coach's scores", 3]];
       return `<div class="ob" style="${vars}">
         <h1 class="big">Here's a morning</h1>
         <p class="sub" style="margin:8px 0 28px">Your phone talks you through it. You just follow along.</p>
