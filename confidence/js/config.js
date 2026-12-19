@@ -6,5 +6,6 @@ globalThis.SQ_CONFIG = {
     bucket: "practice",
     redirect: "https://jeevankamath.github.io/confidence/"
   },
+  loginEnabled: false,
   askSignIn: "after_day_1"
 };

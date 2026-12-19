@@ -41,7 +41,7 @@
   const obj = p => `/storage/v1/object/${cfg().bucket}/${p}`;
 
   SQ.cloud = {
-    get configured() { const c = cfg(); return !!(c.url && c.anonKey); },
+    get configured() { const c = cfg(); return !!(c.url && c.anonKey && (sess || G.SQ_CONFIG.loginEnabled !== false)); },
     get signedIn() { return !!sess; },
     get email() { return sess && sess.email; },
     async sendCode(email) {

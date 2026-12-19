@@ -49,7 +49,7 @@
   const code = new URLSearchParams(location.search).get("code");
   let pending = false;
   try { pending = !!localStorage.getItem("confidence-cloud-verifier"); } catch {}
-  if (code && pending) {
+  if (code && pending && SQ.cloud.configured) {
     history.replaceState(null, "",location.pathname);
     U.$("#main").textContent = "Checking your sign-in link…";
     SQ.completeLogin(code);
