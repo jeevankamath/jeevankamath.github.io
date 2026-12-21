@@ -3,7 +3,7 @@
   const SQ = G.SQ = G.SQ || {};
   let ctx = null;
   const TONES = { part: [[660, 0, .18], [880, .2, .3]], round: [[523, 0, .22]], go: [[880, 0, .14], [1320, .16, .35]] };
-  const BUZZ = { part: [120, 80, 120], round: [80], go: [200] };
+  const BUZZ = { part: [24, 65, 36], round: [24], go: [60] };
 
   function tone(f, at, dur) {
     const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
@@ -18,12 +18,13 @@
       if (!ctx && A) { try { ctx = new A(); } catch (e) { ctx = null; } }
       if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
     },
-    play(kind, soundOn) {
+    play(kind, soundOn, vibrate) {
       const fl = document.getElementById("cueflash");
       if (fl) { fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on"); setTimeout(() => fl.classList.remove("on"), 750); }
+      if (vibrate) SQ.haptic(1, BUZZ[kind]);
       if (!soundOn) return;
       if (ctx) { try { (TONES[kind] || TONES.round).forEach(([f, at, d]) => tone(f, at, d)); } catch (e) { /* audio blocked */ } }
-      if (navigator.vibrate) { try { navigator.vibrate(BUZZ[kind] || 80); } catch (e) { /* not allowed */ } }
+
     },
   };
 })(globalThis);

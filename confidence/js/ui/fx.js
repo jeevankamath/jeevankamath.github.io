@@ -99,8 +99,8 @@
       sw.click();
     } catch (e) { /* not supported */ }
   }
-  function haptic(size) {
-    if (navigator.vibrate) { try { if (navigator.vibrate(BUZZ[size] || BUZZ[1])) return; } catch (e) { /* blocked */ } }
+  SQ.haptic = function (size, pattern) {
+    if (navigator.vibrate) { try { if (navigator.vibrate(pattern || BUZZ[size] || BUZZ[1])) return; } catch (e) { /* blocked */ } }
     iosTap(); if (size >= 2) { setTimeout(iosTap, 120); setTimeout(iosTap, 240); }
   }
 
@@ -171,7 +171,7 @@
     if (x.kind !== "day") confetti(x.kind, x.size, col); // small daily wins get Spark, a pop and a tap, no confetti (research brief rule 1)
     if (o.feel !== false) {
       if (audio()) { try { SOUNDS[x.size](); } catch (e) { /* audio blocked */ } }
-      haptic(x.size);
+      if (o.vibrate !== false) SQ.haptic(x.size);
     }
   };
   SQ.celebrate.unlock = audio; // call from a tap so browsers allow sound later

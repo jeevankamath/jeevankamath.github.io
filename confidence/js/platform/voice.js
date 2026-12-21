@@ -6,7 +6,7 @@
   const Rec = G.SpeechRecognition || G.webkitSpeechRecognition;
   // Narration plays a line as a queue of sentences with short gaps, so it breathes like a person.
   // hushed: paused with the session. If the browser ignores pause(), the current sentence is read again on unhush.
-  let hushed = false, queue = [], gapTimer = null, line = 0, cur = null, redo = false;
+  let failed = false, hushed = false, queue = [], gapTimer = null, line = 0, cur = null, redo = false;
   let rec = null, on = false, transcript = null, lastSpeechEnd = 0, status = Rec ? "off" : "unavailable", onStatus = () => {};
   const VOICE_KEY = "sq.voice";
   // Warm, natural female voices across Apple, Google and Microsoft, best first. Siri's own voice isn't open to web pages.
@@ -35,9 +35,10 @@
     const v = pickVoice(); if (v) u.voice = v;
     u.rate = 0.92; u.pitch = /\?$/.test(text) ? 1.08 : MELODY[n % MELODY.length];
     cur = { text, n, u };
-    u.onend = u.onerror = () => {
+    u.onend = u.onerror = event => {
       if (id !== line) return;
       if (redo) return; // cancelled by a pause the browser couldn't honour; unhush reads it again
+      if (event?.type === "error") failed = true;
       lastSpeechEnd = Date.now();
       const gap = !queue.length ? 0 : /:$/.test(text) ? 250 : 400;
       gapTimer = setTimeout(() => speakNext(id), gap);
@@ -50,6 +51,7 @@
 
   SQ.voice = {
     get status() { return status; },          // off | listening | denied | unavailable
+    get narrationFailed() { return failed || !synth; },
     get canSpeak() { return !!synth; },
     /** True while narrating (including the gaps between sentences); endedAt = when the last line finished. */
     get busy() { return speaking(); },
@@ -61,7 +63,7 @@
     setVoice(name) { if (G.localStorage) G.localStorage.setItem(VOICE_KEY, name); },
     say(text) {
       if (!synth || !text) return;
-      line += 1; hushed = false; redo = false; cur = null; clearTimeout(gapTimer);
+      failed = false; line += 1; hushed = false; redo = false; cur = null; clearTimeout(gapTimer);
       synth.cancel();
       synth.resume(); // a cancelled queue can stay paused in some browsers
       queue = sentences(text);

@@ -47,7 +47,11 @@
     day: key => { if (!SQ.dates.valid(key)) return key || ""; const [y, m, d] = key.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); },
     plural: (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`,
     /** "How your coach scores": the plain-words explainer from COACH.explain, folded so it never crowds the scores. */
-    coachExplain: (C, open) => `<details class="explain"${open ? " open" : ""}><summary>How your coach scores</summary>${C.COACH.explain.map(([h, p]) => `<p><b>${SQ.ui.esc(h)}.</b> ${SQ.ui.esc(p)}</p>`).join("")}</details>`,
+    coachExplain: (C, open) => `<details class="explain"${open ? " open" : ""}><summary>How your coach scores</summary>${[
+      ["What counts", "Fluency starts on day 5. We divide counted fillers by total minutes in rounds with enough transcribed speech. Under 2 per minute scores 5, under 3 scores 4, under 6 scores 3, under 8 scores 2, and higher rates score 1."],
+      ["Lesson by lesson", "With an on-device model, main point starts on day 11, structure on day 12 and clarity on day 16. Each score needs a quote from your speech and a reason. Check pace, pauses and voice in your recording."],
+      C.COACH.explain[2], C.COACH.explain.at(-1)
+    ].map(([h, p]) => `<p><b>${SQ.ui.esc(h)}.</b> ${SQ.ui.esc(p)}</p>`).join("")}</details>`,
 
     toast(text, ms) {
       SQ.ui.$$(".toast").forEach(t => t.remove());
@@ -69,7 +73,12 @@
       if (first) first.focus();
       if (onMount) onMount(s.querySelector(".sheet"));
     },
-    closeSheet() { const s = document.getElementById("scrim"); if (s) s.remove(); },
+    closeSheet() {
+      const s = document.getElementById("scrim");
+      if (!s) return;
+      for (const v of s.querySelectorAll('video[src^="blob:"]')) URL.revokeObjectURL(v.src);
+      s.remove();
+    },
 
     /** Downloads are blocked inside some frames (e.g. claude.ai pages); callers also offer Copy. */
     download(name, text, type) {

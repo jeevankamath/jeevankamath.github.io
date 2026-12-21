@@ -179,9 +179,9 @@ label.f textarea { min-height: 96px; }
 .heard { align-self: flex-start; background: var(--ink); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
 .paused { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 247, 238, .9); z-index: 2; text-align: center; padding: 24px; }
 .paused b { font: 800 48px/1 var(--display); display: block; margin-bottom: 8px; }
-.cueflash { position: fixed; inset: 0; pointer-events: none; z-index: 45; border: 0 solid var(--ph-ink); opacity: 0; }
+.cueflash { position: fixed; inset: 0; pointer-events: none; z-index: 45; box-shadow: inset 0 0 36px color-mix(in srgb, var(--ph) 46%, transparent); opacity: 0; }
 .cueflash.on { animation: flash .7s ease-out; }
-@keyframes flash { 0% { opacity: 1; border-width: 18px; } 100% { opacity: 0; border-width: 0; } }
+@keyframes flash { 0%, 100% { opacity: 0; } 18% { opacity: 1; } }
 .opts { display: grid; gap: 8px; }
 .opt { text-align: left; min-height: 56px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); font-weight: 700; display: flex; gap: 12px; align-items: center; }
 .opt b { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--ground); display: grid; place-items: center; font-family: var(--display); }
@@ -224,7 +224,7 @@ video.replay { width: 100%; border-radius: 18px; background: #000; max-height: 4
   .session .opt { color: var(--ink); }
 }
 @media (min-width: 900px) { .timer { font-size: 60px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .cueflash.on { opacity: 1; border-width: 10px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .cueflash.on { opacity: 1; } }
 
 /* Landscape or stand mode with the camera on: the camera fills the screen and the rest floats over it on dark scrims. */
 .session.has-cam.stand .cam { position: fixed; inset: 0; height: auto; aspect-ratio: auto; border-radius: 0; z-index: -1; }
@@ -665,3 +665,21 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .wave-launch { position:fixed; inset:0; z-index:9999; display:grid; justify-items:center; align-content:center; gap:14px; background:#fff7ee; color:#1b1736; font:800 32px "Bricolage Grotesque",sans-serif; animation:wave-out 1.75s forwards }
 @keyframes wave-out { 0%,88% {opacity:1} 100% {opacity:0;visibility:hidden} }
 @media(prefers-reduced-motion:reduce){.wave-launch{display:none}}
+
+/* Keep the count still as the breath expands through two soft contours. */
+.session:not(.stand) .g-ball i {
+  background: radial-gradient(circle at 38% 28%, color-mix(in srgb, var(--ph) 32%, var(--ph-ink)), var(--ph-ink) 72%);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--ph) 20%, transparent),
+              0 0 0 18px color-mix(in srgb, var(--ph) 10%, transparent);
+  transition: transform 110ms linear;
+}
+.g-ball { margin: 12px auto; }
+.session.k-warm .g-ball { width: clamp(150px, 28svh, 240px); height: auto; aspect-ratio: 1; }
+.g-steps i, .g-speeds span { transition: background-color .24s ease, transform .24s ease; }
+.g-steps i.on { transform: scale(1.22); }
+.g-hum .g-dot { transition: cx .1s linear, cy .1s linear; }
+@media (prefers-reduced-motion: reduce) {
+  .g-ball i { transform: none !important; }
+}
+.score-history { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.score-history button { min-height: 44px; }

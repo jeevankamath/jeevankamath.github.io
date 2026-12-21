@@ -5,7 +5,14 @@
   const TABS = [["today", "Today", "today"], ["journey", "Journey", "journey"], ["progress", "Progress", "progress"], ["options", "Settings", "options"]];
 
   const loaded = SQ.storage.load();
+  let developer = false;
+  try { developer = sessionStorage.getItem("confidence.test") === "on"; } catch {}
   SQ.app = {
+    get developer() { return developer; },
+    set developer(on) {
+      developer = on;
+      try { sessionStorage.setItem("confidence.test", on ? "on" : "off"); } catch {}
+    },
     C: G.SQ_CONTENT,
     state: loaded.state,
     commit(next) { this.state = next; SQ.storage.save(next); },
@@ -13,6 +20,8 @@
     go(r) { if (location.hash.slice(1) !== r) location.hash = r; else this.render(); },
     render() {
       if (SQ.session.active) return;
+      const clip = /^#clip-(\d+)$/.exec(location.hash);
+      if (clip) history.replaceState(null, "", location.pathname + location.search);
       const main = U.$("#main"), r = this.route();
       const onboarding = !this.state.profile.onboarded;
       try {
@@ -21,6 +30,9 @@
         main.innerHTML = `<div class="card stack"><h2>Something went wrong</h2><p>${U.esc(e.message)}</p><p class="small mute">Your data is safe. Try reloading, or download a backup from Settings.</p></div>`;
         console.error(e);
       }
+      if (developer && r === "today" && !onboarding) main.insertAdjacentHTML("afterbegin",
+        '<button class="btn wide" data-act="go" data-to="journey">Developer mode · Test any day · Progress off</button>');
+      if (clip) SQ.actions.intro({ dataset: { day: clip[1], shared: true } });
       U.$("#tabs").hidden = onboarding;
       U.$("#tabs").innerHTML = TABS.map(([id, label, ic]) => `<a href="#${id}" ${id === r ? 'aria-current="page"' : ""}>${U.icon(ic)}<span>${label}</span></a>`).join("");
       document.title = onboarding ? "Confidence" : `${TABS.find(t => t[0] === r)[1]} · Confidence`;

@@ -100,9 +100,13 @@
     const seg = s.segs[s.i];
     switch (ev.type) {
       case "start": if (s.i < 0) enter(s, 0, fx); break;
-      case "said": s.talking = false; break;
+      case "said":
+        if (!s.talking || s.paused) break;
+        s.talking = false;
+        if (seg.kind === "card" && !ev.silent) advance(s, fx);
+        break;
       case "tick":
-        if (s.i < 0 || s.paused || s.waiting || s.talking) break;
+        if (s.i < 0 || seg.kind === "card" || s.paused || s.waiting || s.talking) break;
         s.left -= ev.ms;
         if (s.left <= 0) advance(s, fx);
         break;

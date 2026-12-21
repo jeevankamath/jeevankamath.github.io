@@ -9,7 +9,7 @@
   /** Average fillers per minute for a course day, from counted rounds only. */
   function dayFpm(st, d) {
     const r = st.progress.rounds.filter(x => x.mode === "day" && +x.day === +d && typeof x.perMin === "number");
-    return r.length ? Math.round(r.reduce((a, x) => a + x.perMin, 0) / r.length * 10) / 10 : null;
+    return SQ.fillerRate(r);
   }
 
   function streakPills(k) {
@@ -42,12 +42,15 @@
   }
   A.intro = el => {
     const c = C(), v = (c.VIDEOS || []).find(x => x.day === +el.dataset.day); if (!v) return;
-    const q = `rel=0&modestbranding=1&playsinline=1&autoplay=1${v.start ? `&start=${v.start}` : ""}${v.end ? `&end=${v.end}` : ""}`;
+    const test = app().developer && !el.dataset.shared;
+    const canStart = S().profile.onboarded && (test || (v.day === St.currentDay(S()) && !St.doneToday(S(), SQ.today())));
+    const q = `rel=0&modestbranding=1&playsinline=1&autoplay=${el.dataset.shared ? 0 : 1}${v.start ? `&start=${v.start}` : ""}${v.end ? `&end=${v.end}` : ""}`;
     U.sheet(`<div class="stack"><p class="label">Day ${+el.dataset.day} · Today's intro</p><h2>${esc(v.speaker || v.author)}</h2>
       <div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?${q}" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       ${v.watch ? `<div class="targetbox">${icon("target")}<span>${esc(v.watch)}</span></div>` : ""}
       <p class="small mute">Clip from YouTube: “${esc(v.title)}” by ${esc(v.author)}. Not made by or linked to Confidence.</p>
-      ${St.doneToday(S(), SQ.today()) ? "" : `<button class="btn primary" data-close data-act="start" data-mode="day">${icon("play")} Start today's session</button>`}
+      <button class="btn wide" data-act="share-link" data-clip="${v.day}">Share this clip</button>
+      ${canStart ? `<button class="btn primary" data-close data-act="start" data-mode="day" data-test="${test ? v.day : ""}">${test ? "Test" : "Start"} day ${v.day}</button>` : ""}
       <button class="btn wide" data-close>Close</button></div>`, null, "Today's intro");
   };
 
@@ -242,12 +245,14 @@
     </div>`;
   };
 
-  A.start = el => SQ.session.start(el.dataset.mode);
+  A.start = el => SQ.session.start(el.dataset.mode, Number(el.dataset.test));
 
   // ---------- 12 Course complete ----------
   SQ.screens.complete = function (k) {
-    const st = S(), c = C(), s1 = (st.progress.coach[1] || {}).scores || {}, s20 = (st.progress.coach[20] || {}).scores || {};
-    const gains = c.SKILLS.filter(x => +s1[x.k] && +s20[x.k]).map(x => ({ n: x.n, d: s20[x.k] - s1[x.k] })).sort((a, b) => b.d - a.d).slice(0, 3);
+    const st = S(), c = C();
+    const gains = SQ.skillHistory(c, st.progress.coach).filter(x => x.points.length > 1).map(({skill, points}) => ({
+      n: skill.n, from: points[0].day, to: points.at(-1).day, d: points.at(-1).score - points[0].score
+    })).sort((a, b) => b.d - a.d);
     const f1 = dayFpm(st, 1), f20 = dayFpm(st, 20);
     setTimeout(loadTakes, 0);
     return `<div class="stack" style="${U.phaseVars(c.PHASES[3])}">
@@ -255,9 +260,9 @@
       <div class="card stack"><h3>Day 1 and day 20</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><p class="label">Day 1</p><div id="take1" class="small mute">Loading…</div></div><div><p class="label">Day 20</p><div id="take20" class="small mute">Loading…</div></div></div>
         <p class="small mute">Recordings are stored only in this browser.</p></div>
-      <div class="card stack"><h3>Biggest gains</h3>
-        ${gains.length ? `<ul>${gains.map(g => `<li><b>${esc(g.n)}</b>: ${g.d >= 0 ? "+" : ""}${g.d}</li>`).join("")}</ul><p class="small mute">Coach-scored, day 1 against day 20. <button class="link" data-act="why" data-day="20">See why</button></p>`
-          : `<p class="mute">Your coach needs a transcript on day 1 and day 20 to compare them.</p><button class="btn wide" data-act="go" data-to="progress">Go to Progress</button>`}
+      <div class="card stack"><h3>Skill changes</h3>
+        ${gains.length ? `<ul>${gains.map(g => `<li><b>${esc(g.n)}</b> (days ${g.from} to ${g.to}): ${g.d >= 0 ? "+" : ""}${g.d}</li>`).join("")}</ul><p class="small mute">First and latest scores for each skill.</p>`
+          : `<p class="mute">Compare a skill once you have two scores for it.</p><button class="btn wide" data-act="go" data-to="progress">Go to Progress</button>`}
         ${f1 != null && f20 != null ? `<p>Fillers a minute: <b>${f1}</b> on day 1, <b>${f20}</b> on day 20.</p>` : ""}</div>
       <button class="btn primary" data-act="start" data-mode="habit">Keep a 5-minute daily habit</button>
       <p class="small mute">New daily habits take weeks to months to feel automatic, so a short daily round helps the skill stick.</p>
@@ -276,6 +281,7 @@
   SQ.screens.journey = function () {
     const st = S(), c = C(), cur = St.currentDay(st), doneN = Object.keys(st.progress.completed).length, doneToday = St.doneToday(st, SQ.today());
     return `<div class="top"><div><p class="label">${doneN} of 20 days done</p><h1>Your journey</h1></div></div>
+      ${app().developer ? '<p class="banner">Developer mode · Choose any day to test. Test progress stays separate and disappears when you exit.</p>' : ""}
       ${c.PHASES.map((ph, pi) => {
         const done = [1, 2, 3, 4, 5].filter(k => st.progress.completed[pi * 5 + k]).length;
         return `<section class="chapter" style="${U.phaseVars(ph)}"><header><h2>Level ${pi + 1} · ${esc(ph.n)}</h2><span class="label">${done === 5 ? "Cleared" : `${done} of 5`}</span></header>
@@ -304,7 +310,7 @@
       <div><p class="label">Common mistakes</p><ul>${card.mistakes.map(m => `<li>${esc(m)}</li>`).join("")}</ul></div>
       <p><span class="label">Harder option</span><br>${esc(card.stretch)}</p>
       ${lv.length ? `<p class="small mute">Evidence: ${esc([...new Set(lv)].join(", "))}</p>` : ""}
-      ${d === cur && !St.doneToday(st, SQ.today()) ? `<button class="btn primary" data-close data-act="start" data-mode="day">${icon("play")} Start day ${d}</button>` : ""}
+      ${app().developer ? `${introCard(c, d)}<button class="btn primary" data-close data-act="start" data-mode="day" data-test="${d}">Test day ${d}</button>` : d === cur && !St.doneToday(st, SQ.today()) ? `<button class="btn primary" data-close data-act="start" data-mode="day">${icon("play")} Start day ${d}</button>` : ""}
       <button class="btn wide" data-close>Close</button></div>`, null, `Day ${d}`);
   };
   A.go = el => app().go(el.dataset.to);
@@ -321,12 +327,7 @@
       lead += b < a ? ` Fillers dropped from ${a} to ${b} a minute.` : b > a ? ` Fillers went from ${a} to ${b} a minute. Pauses beat fillers, keep at it.` : ` Fillers are steady at ${b} a minute.`;
     } else if (counted.length === 1) lead += ` You started at ${counted[0][1]} fillers a minute.`;
     const max = Math.max(4, ...counted.map(([, v]) => v));
-    // The coach's latest scores, each with its reason one tap away.
-    const scored = Object.keys(st.progress.coach || {}).map(Number).filter(d => Object.keys(st.progress.coach[d].scores || {}).length).sort((a, b) => a - b);
-    const latest = scored[scored.length - 1], theirs = latest ? st.progress.coach[latest].scores : null;
     const next = c.MILESTONES.find(m => !st.progress.milestones[m.id] && !m.surprise);
-    const c1 = (st.progress.coach[1] || {}).scores || {}, c20 = (st.progress.coach[20] || {}).scores || {};
-    const s1 = Object.keys(c1).length, s20 = Object.keys(c20).length;
     return `<div class="top"><div><p class="label">Your growth</p><h1>Progress</h1></div><span class="flame-pill">${icon("flame")}${k.current}</span></div>
       <div class="stack">
       <p class="lead">${esc(lead)}</p>
@@ -336,16 +337,17 @@
         <div class="bars-x">${fpm.map((_, i) => `<span>${[0, 4, 9, 14, 19].includes(i) ? i + 1 : ""}</span>`).join("")}</div>
         ${counted.length ? '<p class="small mute">Under 2 a minute is excellent. Dashed bars are days still to come.</p>' : '<p class="small mute">Counted after each round, when the microphone can hear you.</p>'}</div>
       <div class="card stack"><h3>Your coach's scores</h3>
-        ${theirs ? `<div class="vs">${c.SKILLS.map(x => {
-          const t = +theirs[x.k] || 0;
-          return `<div class="r"><span>${esc(x.n)}</span><span class="b">${t ? `<i class="c" style="width:${t * 20}%"></i>` : `<span class="small mute">${c.COACH.video.includes(x.k) ? "Check your video" : "No score"}</span>`}</span></div>`;
-        }).join("")}</div><p class="small mute">From day ${latest}. Every score has a quote and a reason. <button class="link" data-act="why" data-day="${latest}">See why</button></p>`
-          : `<div class="empty">Finish a day and your coach's scores show here, each with the words it's based on and the lesson it links to.</div>`}
+        <p class="small mute">Scores start when you learn a skill. Tap any score to see why.</p>
+        ${SQ.skillHistory(c, st.progress.coach).map(({skill, points}) => {
+          const hint = skill.k === "pace" || c.COACH.video.includes(skill.k) ? "Review your recording" : "Needs enough speech";
+          return `<div><b>${esc(skill.n)}</b>${points.length ? `<div class="score-history">${points.map(p =>
+            `<button class="link" data-act="why" data-day="${p.day}">Day ${p.day} · ${p.score}/5</button>`).join("")}</div>`
+            : `<p class="small mute">Day ${skill.days[0]} · ${hint}</p>`}</div>`;
+        }).join("")}
         ${U.coachExplain(c)}</div>
       ${next ? `<div class="card unlock"><span class="ic">${icon("lock")}</span><div><p class="label">Next to unlock</p><b>${esc(next.n)}</b><p class="small mute">${esc(next.d)}</p></div></div>` : ""}
       <div class="card stack"><h3>Day 1 and day 20</h3>
-        ${s1 && s20 ? `<p>${c.SKILLS.filter(x => !c.COACH.video.includes(x.k)).map(x => `${esc(x.n)}: ${c1[x.k] || "–"} → <b>${c20[x.k] || "–"}</b>`).join("<br>")}</p><p class="small mute">Coach-scored.</p>`
-          : `<div class="empty">${icon("trophy")}<br>Day 20 is your final check-in. Then you'll see your first and last videos side by side.</div>`}</div>
+        ${st.progress.completed[20] ? '<button class="btn wide" data-act="go" data-to="today">Compare your recordings</button>' : '<p class="small mute">Compare your first and last recordings after day 20.</p>'}</div>
       <div class="card stack"><h3>Milestones</h3><div class="badges">${c.MILESTONES.map(m => {
         const on = st.progress.milestones[m.id];
         return `<div class="badge ${on ? "on" : ""}"><b>${icon(on ? "star" : "lock")}${esc(m.n)}</b><p class="small ${on ? "" : "mute"}">${on ? `Earned ${esc(U.day(on))}` : m.surprise ? "A surprise. Keep practising." : esc(m.d)}</p></div>`;
@@ -379,7 +381,7 @@
   A.why = el => {
     const day = +el.dataset.day, c = C(), rec = S().progress.coach[day];
     if (!rec) return;
-    const rows = SQ.coachTable(c, day, rec, dayFpm(S(), day));
+    const rows = SQ.coachTable(SQ.lessonCoach(c, day), day, rec, null);
     U.sheet(`<div class="stack"><h2>Day ${day}: why these scores</h2>
       <div class="cmp one">${rows.map(r => {
         const l = r.lesson;
@@ -393,7 +395,7 @@
 
   // ---------- 07 Settings ----------
   SQ.screens.options = function () {
-    const st = S(), p = st.profile, se = st.settings, v = SQ.voice;
+    const st = S(), p = st.profile, se = { vibration: st.settings.cues, ...st.settings }, v = SQ.voice;
     const tg = (k, label, sub, dis) => `<label class="toggle"><span><b>${label}</b>${sub ? `<br><span class="small mute">${sub}</span>` : ""}</span><input type="checkbox" data-set="${k}" ${se[k] ? "checked" : ""} ${dis ? "disabled" : ""}></label>`;
     return `<div class="top"><div><p class="label">Your app</p><h1>Settings</h1></div></div>
       <div class="stack">
@@ -405,9 +407,11 @@
         <button class="btn wide" data-act="ics">Add a daily reminder to my calendar</button>
         <p class="small mute">The web version can't send notifications, so it adds a repeating event to your calendar instead.</p></div>
       <div class="card"><h3 style="margin-bottom:6px">Practice</h3>
+        <label class="toggle"><span><b>Developer mode</b><br><span class="small mute">Test any day in Journey without saving progress or uploading recordings. Applies to this tab.</span></span><input type="checkbox" data-act-change="developer" ${app().developer ? "checked" : ""}></label>
         ${tg("voice", "Listen while I speak", v.status === "unavailable" ? "This browser has no speech recognition, so fillers aren't counted." : "Counts filler words and starts the clock when you talk. There are no voice commands, so nothing you say controls the app.", v.status === "unavailable")}
         ${tg("readAloud", "Read topics aloud", "Instructions are always spoken; this reads each topic too.")}
-        ${tg("cues", "Chimes and vibration", "The colour flash always shows.")}
+        ${tg("cues", "Session chimes", "Play a tone when a section or round starts.")}
+        ${tg("vibration", "Vibration", "Feel changes in warm-ups and rounds on supported devices.")}
         ${tg("celebrate", "Celebrations: sound and haptics", "Confetti, Spark and a pop when you hit a streak or clear a level. Haptics work on Android and some iPhones; Macs can't vibrate from a web page.")}
         ${tg("camera", "Camera preview and replay", "Videos stay here unless you enable video backup.")}</div>
       ${v.canSpeak ? `<div class="card stack"><h3>Guide's voice</h3>
@@ -421,7 +425,7 @@
         ${SQ.cloud.signedIn ? `<p class="small">Signed in as <b>${esc(SQ.cloud.email || "")}</b>. Progress backs up after each session. Deleting backups keeps your account, so later practice creates a new backup.</p>
           ${tg("cloudVideos", "Back up my practice videos", "Off by default. Videos go to a private folder only you can open. Turn off any time.")}
           <button class="btn wide" data-act="cloud-backup">Back up progress now</button>
-          <button class="btn wide" data-act="cloud-files">Download backed-up videos</button>
+          <button class="btn wide" data-act="cloud-files">Watch or download backed-up videos</button>
           <button class="btn wide" data-act="cloud-out">Sign out</button>
           <button class="btn wide" style="border-color:var(--danger);color:var(--danger)" data-act="cloud-erase">Delete cloud backups</button>
           <button class="btn danger wide" data-act="delete-account">Delete account</button>`
@@ -437,8 +441,8 @@
       <p class="small mute">Confidence web · data schema ${St.SCHEMA}</p>
       </div>`;
   };
-  A["share-link"] = async () => {
-    const url = new URL("./",location.href).href;
+  A["share-link"] = async el => {
+    const url = new URL("./",location.href).href + (el.dataset.clip ? "#clip-" + el.dataset.clip : "");
     try {
       if (navigator.share) await navigator.share({title:"Confidence",url});
       else { await navigator.clipboard.writeText(url); U.toast("Link copied"); }
@@ -460,7 +464,17 @@
             const r = await SQ.cloud.get("videos/"+b.dataset.video);
             if (!r) throw new Error("This video is no longer available.");
             const blob = await r.blob();
-            U.download(b.dataset.video,blob,blob.type);
+            if (!root.isConnected) return;
+            U.sheet(`<div class="stack"><h2>Practice video</h2>
+              <video controls playsinline class="replay"></video>
+              <button class="btn wide" data-download>Save video</button>
+              <button class="btn wide" data-act="cloud-files" data-close>All videos</button>
+              <button class="btn wide" data-close>Close</button></div>`, sheet => {
+              const player = U.$("video", sheet);
+              player.src = URL.createObjectURL(blob);
+              player.play().catch(() => {});
+              U.$("[data-download]", sheet).onclick = () => U.download(b.dataset.video, blob, blob.type);
+            }, "Practice video");
           } catch(e) { U.toast(e.message); }
           finally { b.disabled = false; }
         };
@@ -488,7 +502,14 @@
   }, "Delete cloud data");
   A["voice-pick"] = el => { SQ.voice.setVoice(el.value); SQ.voice.sample(); };
   A["voice-sample"] = () => SQ.voice.sample();
-  A["set-toggle"] = el => { const s = JSON.parse(JSON.stringify(S())); s.settings[el.dataset.set] = el.checked; app().commit(s); };
+  A.developer = el => { app().developer = el.checked; U.toast(el.checked ? "Choose any day in Journey" : "Normal schedule restored"); };
+  A["set-toggle"] = el => {
+    const s = JSON.parse(JSON.stringify(S()));
+    if (el.dataset.set === "cues") s.settings.vibration ??= s.settings.cues;
+    s.settings[el.dataset.set] = el.checked;
+    if (el.dataset.set === "vibration" && el.checked) SQ.haptic(1, [24]);
+    app().commit(s);
+  };
   A["set-prof"] = el => {
     const s = JSON.parse(JSON.stringify(S())), k = el.dataset.prof;
     s.profile[k] = k === "topics" ? el.value.split("\n").map(t => t.trim()).filter(Boolean) : el.value.trim();

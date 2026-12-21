@@ -1,4 +1,4 @@
-const version = "confidence-1474390b6eaab6ac";
+const version = "confidence-30b8fb03a7abcadc";
 const assets = [
   "css/app.css",
   "icons/180.png",

@@ -13,17 +13,19 @@
   const app = () => SQ.app, S = () => SQ.app.state;
   const seg = () => eng && eng.segs[eng.i];
 
-  function start(mode) {
+  function start(mode, pick) {
     if (eng) return;
     const st = S(), C = app().C, today = SQ.today();
-    const cur = St.currentDay(st);
-    if (mode === "day" && (cur > 20 || St.doneToday(st, today))) mode = cur > 20 ? "habit" : "tiny";
+    const test = app().developer;
+    const selected = test && mode === "day" && Number.isInteger(pick) && pick >= 1 && pick <= C.DAYS.length;
+    const cur = selected ? pick : St.currentDay(st);
+    if (!selected && mode === "day" && (cur > 20 || St.doneToday(st, today))) mode = cur > 20 ? "habit" : "tiny";
     const day = Math.min(cur, 20), p = SQ.plan(C, day);
     const types = mode === "day" ? p.roundTypes : mode === "tiny" ? [p.card.topic]
       : Array.from({ length: C.SCRIPT.habit.rounds }, () => TYPES[Math.floor(Math.random() * TYPES.length)]);
     const topics = SQ.drawTopics(C, types, Date.now() % 2147483647, st.progress.recent, st.profile.topics);
-    app().commit(St.addRecent(st, topics.map(t => t[0])));
-    ctx = { mode, day, plan: p, rounds: [], takes: [], change: null, surprise: null, newIds: [], completed: false, stand: false, voice: "off", reviewKey: "", recording: false, touched: false,
+    if (!test) app().commit(St.addRecent(st, topics.map(t => t[0])));
+    ctx = { test, mode, day, plan: p, rounds: [], takes: [], change: null, surprise: null, newIds: [], completed: false, stand: false, voice: "off", reviewKey: "", recording: false, touched: false,
       coach: null, coachState: "idle", held: false, rvPage: 0, priorRounds: st.progress.rounds.slice() };
     eng = SQ.engineInit(SQ.buildScript(C, { mode, day, readAloud: st.settings.readAloud, topics, seed: Math.floor(Math.random() * 100000) }));
 
@@ -51,6 +53,13 @@
     eng = r.state;
     r.effects.forEach(run);
     if (!eng) return; // finished during effects
+    if (eng.i !== before && seg() && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const target = seg().kind === "review" ? "#s-review" : ".what";
+      U.$(target, root).animate?.([
+        { opacity: 0, transform: "translateY(12px)" },
+        { opacity: 1, transform: "translateY(0)" }
+      ], { duration: 360, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
     if (eng.i !== before && seg() && seg().kind === "review") onReview();
     paint();
   }
@@ -58,7 +67,7 @@
   function run(e) {
     const st = S();
     switch (e.type) {
-      case "cue": SQ.cues.play(e.kind, st.settings.cues); break;
+      case "cue": SQ.cues.play(e.kind, st.settings.cues, st.settings.vibration ?? st.settings.cues); break;
       case "say": SQ.voice.say(e.text); ctx.sayAt = Date.now(); ctx.sayWords = String(e.text).split(/\s+/).length; break;
       case "hush": SQ.voice.hush(); break;
       case "unhush": SQ.voice.unhush(); break;
@@ -76,21 +85,21 @@
         SQ.camera.stopRec().then(blob => {
           if (!blob || ctx !== owner) return;
           if (take) { take.blob = blob; take.url = URL.createObjectURL(blob); }
-          if (take && S().settings.cloudVideos && SQ.cloud.signedIn) {
+          if (!ctx.test && take && S().settings.cloudVideos && SQ.cloud.signedIn) {
             const ext = /mp4/.test(blob.type) ? "mp4" : "webm";
             take.cloud = "saving";
             SQ.cloud.uploadVideo(`${SQ.today()}-${ctx.mode}-day${ctx.day}-round${e.round + 1}-${Date.now()}.${ext}`, blob)
               .then(() => { take.cloud = "saved"; }).catch(() => { take.cloud = "failed"; }).then(() => { if (ctx) { ctx.reviewKey = ""; paint(); } });
           }
-          if (e.bench && ctx.mode === "day" && (ctx.day === 1 || ctx.day === 20)) SQ.camera.saveTake(ctx.day, blob);
+          if (!ctx.test && e.bench && ctx.mode === "day" && (ctx.day === 1 || ctx.day === 20)) SQ.camera.saveTake(ctx.day, blob);
           ctx.reviewKey = ""; paint();
         });
         if (secs < MIN_ROUND_SECS) break;
-        const f = text == null ? null : SQ.countFillers(text, secs);
+        const f = SQ.scorable(take) ? SQ.countFillers(text, secs) : null;
         take.perMin = f ? f.perMin : null;
         const round = { date: SQ.today(), day: ctx.day, mode: ctx.mode, round: e.round, secs, count: f ? f.count : null, perMin: f ? f.perMin : null };
         ctx.rounds.push(round);
-        app().commit(St.recordRound(S(), round));
+        if (!ctx.test) app().commit(St.recordRound(S(), round));
         break;
       }
       case "complete": finish(); break;
@@ -104,13 +113,14 @@
     if (!ctx.rounds.length) return;
     const before = St.streakOf(C, s, today).current;
     const earlier = ctx.priorRounds || [];
-    if (ctx.mode === "day" && !s.progress.completed[ctx.day] && !St.doneToday(s, today)) {
+    if (!ctx.test && ctx.mode === "day" && !s.progress.completed[ctx.day] && !St.doneToday(s, today)) {
       s = St.completeDay(s, { day: ctx.day, date: today, handsFree: eng.taps === 0 && !ctx.touched });
       ctx.completed = true;
     }
     if (ctx.mode === "tiny") s = St.recordTinyWin(s, today);
     const a = St.award(C, s, today);
-    app().commit(a.state);
+    if (!ctx.test) app().commit(a.state);
+    if (ctx.completed) saveCoach();
     ctx.newIds = a.newIds;
     ctx.surprise = SQ.pickSurprise(C, a.newIds);
     // v0.5: the grammar layer and one celebration, the biggest that applies (spec/rules.md "Celebrations").
@@ -120,13 +130,14 @@
       grammarPerfect: ctx.grammar.perfect, best: SQ.personalBest(earlier, ctx.rounds) });
     const se = a.state.settings;
     const finishing = ctx;
-    if (cel) setTimeout(() => ctx === finishing && SQ.celebrate(cel, { phase: ctx.plan.phaseInfo, day: ctx.day, feel: se.celebrate !== false }), 450);
+    if (cel) setTimeout(() => ctx === finishing && SQ.celebrate(cel, { phase: ctx.plan.phaseInfo, day: ctx.day, feel: se.celebrate !== false, vibrate: se.vibration !== false }), 450);
 
   }
 
   function choose(i) {
     const sg = seg(); if (!sg || sg.kind !== "review" || !sg.options[i]) return;
     ctx.change = i;
+    if (ctx.test) return paintChoices(sg);
     if (ctx.completed) app().commit(St.setChange(S(), ctx.day, sg.options[i]));
     else app().commit(St.setChange(S(), 0, sg.options[i]));
     SQ.voice.say("Saved for tomorrow.");
@@ -153,7 +164,7 @@
   function checkSaid() {
     if (!eng || !eng.talking || eng.paused) return;
     const since = Date.now() - (ctx.sayAt || 0), limit = 4000 + (ctx.sayWords || 0) * 700;
-    if ((since > 300 && !SQ.voice.pending) || since > limit) dispatch({ type: "said" });
+    if ((since > 300 && !SQ.voice.pending) || since > limit) dispatch({ type: "said", silent: SQ.voice.narrationFailed || SQ.voice.pending });
   }
 
   function listenForStart(ms) {
@@ -294,7 +305,7 @@
     cap.hidden = !(sg.kind === "think" || (sg.kind === "speak" && eng.talking));
     U.$("#s-capb").textContent = eng.talking ? "Listen to your question" : `${sg.secs} seconds to think`;
     U.$("#s-caps").textContent = eng.talking ? "The clock starts when the guide has finished." : "The talking starts after. No rush.";
-    const slim = U.$("#s-slim"); slim.hidden = !(kind === "k-warm");
+    const slim = U.$("#s-slim"); slim.hidden = kind !== "k-warm" || sg.kind === "card";
     if (!slim.hidden) {
       U.$("#s-slimbar").style.width = `${Math.round(Math.min(1, 1 - eng.left / (sg.secs * 1000)) * 100)}%`;
       U.$("#s-slimL").textContent = eng.paused ? "Paused" : eng.talking ? "Listen first" : partName;
@@ -315,7 +326,8 @@
     // Controls: Pause is the one round button; Repeat, Swap and Skip are quiet.
     U.$("#s-swap").hidden = !(sg.kind === "think" && !eng.swapped[sg.round]);
     U.$("#s-repeat").hidden = isReview;
-    U.$("#s-nextl").textContent = isRound ? "Skip" : "Next";
+    U.$("#s-nextl").textContent = sg.kind === "think" ? "Speak now" : "Next";
+    U.$("#s-next").hidden = sg.kind === "speak";
     const pz = eng.paused ? `${icon("play")}<span class="lbl">Resume</span>` : `${icon("pause")}<span class="lbl">Pause</span>`;
     U.$("#s-pause").innerHTML = pz; U.$("#s-pause").setAttribute("aria-label", eng.paused ? "Resume" : "Pause");
     U.$("#s-pause2").innerHTML = icon(eng.paused ? "play" : "pause"); U.$("#s-pause2").setAttribute("aria-label", eng.paused ? "Resume" : "Pause");
@@ -324,7 +336,7 @@
     U.$("#s-paused").hidden = !eng.paused || isReview;
     const vs = ctx.voice;
     U.$("#s-hint").hidden = isIntro;
-    U.$("#s-hint").textContent = vs === "denied" ? "Microphone blocked here, so filler counts are off. Tap anywhere to pause."
+    U.$("#s-hint").textContent = sg.kind === "card" ? (eng.talking ? "Practice starts after the guide finishes." : "Tap Next when you’re ready.") : vs === "denied" ? "Microphone blocked here, so filler counts are off. Tap anywhere to pause."
       : "Tap anywhere to pause. The session runs itself.";
     const liveText = `${sg.title}. ${isRound ? sg.topic : ""}`;
     if (liveText !== lastLive) { U.$("#s-live").textContent = liveText; lastLive = liveText; }
@@ -382,12 +394,18 @@
       if (g.type === "twister") box.innerHTML = `<div class="g-twister"><p class="label">For ${esc(g.sound)} sounds</p><p class="g-tw">“${esc(g.text)}”</p>
         <div class="g-speeds"><span>1 · Slow</span><span>2 · Normal</span><span>3 · Fast</span></div></div>`;
     }
+    function beat(phase) {
+      if (eng.paused || eng.talking || box.dataset.beat === key + phase) return;
+      box.dataset.beat = key + phase;
+      if (S().settings.vibration ?? S().settings.cues) SQ.haptic(1, phase === "Breathe out" ? [26, 50, 20] : [18]);
+    }
     if (g.type === "breath") {
       const cyc = g.inhale + g.hold + g.exhale + g.rest, x = t % cyc;
       const [label, scale, left] = x < g.inhale ? ["Breathe in", 0.5 + 0.5 * ease(x / g.inhale), g.inhale - x]
         : x < g.inhale + g.hold ? ["Hold", 1, g.inhale + g.hold - x]
         : x < g.inhale + g.hold + g.exhale ? ["Breathe out", 1 - 0.5 * ease((x - g.inhale - g.hold) / g.exhale), g.inhale + g.hold + g.exhale - x]
         : ["Rest", 0.5, cyc - x];
+      beat(label);
       U.$("#g-dot").style.transform = `scale(${scale})`; U.$("#g-num").textContent = Math.ceil(left); U.$("#g-label").textContent = label;
     }
     if (g.type === "hum") {
@@ -406,11 +424,13 @@
     }
     if (g.type === "mouth") {
       const k = Math.floor(t / g.every) % g.cues.length;
+      beat(k);
       U.$("#g-cue").textContent = g.cues[k];
       box.querySelectorAll(".g-steps i").forEach((el, j) => el.classList.toggle("on", j === k));
     }
     if (g.type === "twister") {
       const k = Math.min(2, Math.floor(t / Math.max(1, sg.secs / 3)));
+      beat(k);
       box.querySelectorAll(".g-speeds span").forEach((el, j) => el.classList.toggle("on", j === k));
     }
   }
@@ -432,8 +452,8 @@
     const scoring = ctx.mode === "day" && ctx.rounds.length > 0;
     const none = !ctx.rounds.length;
     const spoken = ctx.rounds.reduce((a, r) => a + r.secs, 0);
-    const title = none ? "Not counted yet" : ctx.mode === "tiny" ? "Tiny Win done" : ctx.mode === "habit" ? "Practice done" : ctx.completed ? `Day ${ctx.day} done` : "Practice done";
-    const line = none ? `No round was long enough to count (10 seconds or more), so this ${ctx.mode === "day" ? "day isn't marked done yet" : "session wasn't saved"}. Try again when you're ready.`
+    const title = ctx.test ? `Day ${ctx.day} test` : none ? "Not counted yet" : ctx.mode === "tiny" ? "Tiny Win done" : ctx.mode === "habit" ? "Practice done" : ctx.completed ? `Day ${ctx.day} done` : "Practice done";
+    const line = ctx.test ? "Developer mode. This test is not saved." : none ? `No round was long enough to count (10 seconds or more), so this ${ctx.mode === "day" ? "day isn't marked done yet" : "session wasn't saved"}. Try again when you're ready.`
       : ctx.mode !== "day" ? "Your streak is safe. Every round counts."
       : !ctx.completed ? "Extra practice. Today's day was already saved."
       : ctx.day === 1 ? "Your starting point is saved. That's the hardest day." : ctx.day === 20 ? "Twenty mornings. Your final check-in is saved." : `Day ${ctx.day} is saved. ${20 - ctx.day} to go.`;
@@ -448,7 +468,7 @@
         <div class="rv-body">
           ${sur ? `<div class="surprise">${icon("star")}<div><b>${esc(sur.n)}</b><br><span class="small">${esc(sur.d)}</span></div></div>` : ""}
           ${ctx.takes.length ? `<h2>Your rounds</h2>${ctx.takes.map((t, i) => takeCard(t, i)).join("")}
-            <p class="note">${icon("lock")}${S().settings.cloudVideos && SQ.cloud.signedIn ? "Videos are backed up to your private cloud folder. Delete them any time in Settings." : "Videos stay on this device unless you save them."}</p>` : ""}
+            <p class="note">${icon("lock")}${!ctx.test && S().settings.cloudVideos && SQ.cloud.signedIn ? "Videos are backed up to your private cloud folder. Delete them any time in Settings." : "Videos stay on this device unless you save them."}</p>` : ""}
           ${ctx.grammar && ctx.takes.length ? grammarCard(ctx.grammar) : ""}
           ${scoring ? "" : choices}
         </div>
@@ -524,32 +544,32 @@
     U.$$(".opt", box).forEach(b => { b.onclick = () => choose(+b.dataset.i); });
   }
 
-  const dayFpm = () => { const c = ctx.rounds.filter(r => typeof r.perMin === "number"); return c.length ? Math.round(c.reduce((a, r) => a + r.perMin, 0) / c.length * 10) / 10 : null; };
-  /** Saves the day's record: the coach's scores with their rationale, plus fluency counted from fillers. */
+  const dayFpm = () => SQ.fillerRate(ctx.rounds);
+  const lessonCoach = () => SQ.lessonCoach(app().C, ctx.day);
   function saveCoach() {
-    const C = app().C, rec = SQ.coachRecord(C, ctx.coach, dayFpm());
-    if (Object.keys(rec.scores).length) app().commit(St.setCoach(S(), ctx.day, rec));
+    const rec = SQ.coachRecord(lessonCoach(), ctx.coach, dayFpm());
+    if (!ctx.test && ctx.completed && Object.keys(rec.scores).length) app().commit(St.setCoach(S(), ctx.day, rec));
   }
   async function paintCoach() {
     const box = U.$("#rv-coach"); if (!box) return;
-    const C = app().C;
-    const prompt = SQ.coachPrompt(C, ctx.day, ctx.takes);
+    const C = lessonCoach(), heard = ctx.takes.filter(SQ.scorable);
+    const prompt = SQ.coachPrompt(C, ctx.day, heard);
     const owner = ctx;
     if (ctx.coachState === "idle") {
-      saveCoach();
-      const availability = prompt ? await SQ.coach.status() : "silent";
+      const availability = prompt ? await SQ.coach.status() : !heard.length ? "silent" : "practice";
       if (owner !== ctx) return;
       ctx.coachState = availability;
     }
     if (!U.$("#rv-coach")) return;
     const rows = SQ.coachTable(C, ctx.day, ctx.coach, dayFpm());
     const note = ctx.coachState === "ready" || ctx.coachState === "download" || ctx.coachState === "done" ? "" : ctx.coachState === "busy" ? "Your coach is reading your rounds…"
-      : ctx.coachState === "silent" ? "No transcript this time, so the coach could only count fillers. Watch your video against the lines below."
+      : ctx.coachState === "silent" ? "Too little speech was transcribed for a reliable score."
+      : ctx.coachState === "practice" ? (ctx.day < 5 ? "Your first fluency score comes on day 5. Use today’s target to review your practice." : "Fluency comes from counted fillers. Main point scoring starts on day 11.")
       : ctx.coachState === "failed" ? "The coach couldn't give a score with a reason this time, so it shows none. Fluency is still counted."
       : "This browser has no built-in AI model, so the coach can only count fillers. On a computer, Chrome has one.";
     box.innerHTML = `<h2 class="big2">Your coach's score</h2>
-      <p class="sub">Every score shows the words it's based on, the rubric line it matches, and the lesson that teaches the skill.</p>
-      <p class="privacy">${icon("lock")}Scored on your device. If signed in, feedback and quoted words are included in your backup.</p>
+      <p class="sub">Day ${ctx.day} · ${esc(ctx.plan.card.t)}</p><p>${esc(ctx.plan.card.target)}</p>
+      <p class="privacy">${icon("lock")}${ctx.test ? "Test scores stay in this session." : "Scored on your device. Feedback and quoted words may be backed up if signed in."}</p>
       ${ctx.coachState === "ready" || ctx.coachState === "download" ? `<button class="btn primary" id="rv-coach-go">${ctx.coachState === "download" ? "Get my coach's score (downloads once)" : "Get my coach's score"}</button>` : ""}
       ${note ? `<p class="small" id="rv-note">${esc(note)}</p>` : ""}
       <div class="cmp one">${rows.map(r => coachRow(r)).join("")}</div>
@@ -558,7 +578,7 @@
     const go = U.$("#rv-coach-go", box);
     if (go) go.onclick = async () => {
       ctx.coachState = "busy"; paintCoach();
-      const r = await SQ.coach.score(C, prompt, f => { const n = U.$("#rv-note"); if (n) n.textContent = `Downloading the coach model… ${Math.round(f * 100)}%`; }, ctx.takes.map(t => t.text).filter(Boolean));
+      const r = await SQ.coach.score(C, prompt, f => { const n = U.$("#rv-note"); if (n) n.textContent = `Downloading the coach model… ${Math.round(f * 100)}%`; }, heard.map(t => t.text));
       if (ctx !== owner) return;
       ctx.coach = r; ctx.coachState = r ? "done" : "failed";
       if (r) saveCoach();
@@ -580,7 +600,7 @@
   function confirmExit() {
     const wasPaused = eng.paused;
     dispatch({ type: "pause" });
-    U.sheet(`<div class="stack"><h2>End this session?</h2><p>${seg().kind === "review" ? "Everything is already saved." : "Finished rounds are kept. The day is marked done only when you reach Review."}</p>
+    U.sheet(`<div class="stack"><h2>End this session?</h2><p>${ctx.test ? "This test will be discarded." : seg().kind === "review" ? "Everything is already saved." : "Finished rounds are kept. The day is marked done only when you reach Review."}</p>
       <button class="btn danger wide" id="ex-end">End session</button><button class="btn wide" id="ex-keep">Keep going</button></div>`, r => {
       U.$("#ex-end", r).onclick = () => { U.closeSheet(); finish(); };
       U.$("#ex-keep", r).onclick = () => { U.closeSheet(); if (!wasPaused) dispatch({ type: "resume" }); };
@@ -593,13 +613,13 @@
     if (wake) { wake.release().catch(() => {}); wake = null; }
     document.removeEventListener("visibilitychange", onVisibility);
     const c = ctx;
-    if (c?.rounds.length && SQ.cloud.signedIn) SQ.cloud.backupProgress(S()).catch(() => U.toast("Saved locally. Retry cloud backup in Settings.",5000));
+    if (!c?.test && c?.rounds.length && SQ.cloud.signedIn) SQ.cloud.backupProgress(S()).catch(() => U.toast("Saved locally. Retry cloud backup in Settings.",5000));
     if (c && c.stopBars) c.stopBars();
     if (root) root.remove(); root = null;
     document.body.style.overflow = "";
     if (c) setTimeout(() => c.takes.forEach(t => t.url && URL.revokeObjectURL(t.url)), 1000);
     eng = null; ctx = null;
-    app().go("today");
+    app().go(c?.test ? "journey" : "today");
   }
 
   SQ.session = { start, get active() { return !!eng; }, _debug: () => ({ eng, ctx }) };
