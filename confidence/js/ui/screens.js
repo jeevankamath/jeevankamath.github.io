@@ -48,7 +48,10 @@
     U.sheet(`<div class="stack"><p class="label">Day ${+el.dataset.day} · Today's intro</p><h2>${esc(v.speaker || v.author)}</h2>
       <div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?${q}" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       ${v.watch ? `<div class="targetbox">${icon("target")}<span>${esc(v.watch)}</span></div>` : ""}
-      <p class="small mute">Clip from YouTube: “${esc(v.title)}” by ${esc(v.author)}. Not made by or linked to Confidence.</p>
+      <div class="small"><b>${esc(v.title)}</b><br>YouTube · ${esc(v.author)}
+        ${v.end ? `<br>Selected excerpt · ${U.mmss((v.start || 0) * 1000)}–${U.mmss(v.end * 1000)}` : ""}
+        <br><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}${v.start ? `&amp;t=${v.start}s` : ""}" target="_blank" rel="noopener noreferrer">Watch original on YouTube ↗</a>
+      </div>
       <button class="btn wide" data-act="share-link" data-clip="${v.day}">Share this clip</button>
       ${canStart ? `<button class="btn primary" data-close data-act="start" data-mode="day" data-test="${test ? v.day : ""}">${test ? "Test" : "Start"} day ${v.day}</button>` : ""}
       <button class="btn wide" data-close>Close</button></div>`, null, "Today's intro");
